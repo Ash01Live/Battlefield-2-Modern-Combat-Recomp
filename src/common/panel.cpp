@@ -262,6 +262,16 @@ void DrawRows() {
     changed |= Flag("Invert mouse Y", game::g_mouse_invert);
     changed |= Flag("Weapon recoil", game::g_weapon_recoil);
 
+    Heading("CHEATS");
+    changed |= Flag("Infinite health", game::g_cheat_health);
+    changed |= Flag("Infinite ammo", game::g_cheat_ammo);
+    changed |= Flag("Freeze mission time (score)", game::g_cheat_clock);
+    changed |= Flag("Freeze countdown timers", game::g_cheat_countdown);
+    changed |= Flag("Infinite vehicle health", game::g_cheat_vehicle);
+    changed |= Flag("Enhancement ring always full", game::g_cheat_boost);
+    changed |= Flag("Full style stars", game::g_cheat_style);
+    changed |= Flag("Accuracy star", game::g_cheat_accuracy);
+
     Heading("KEYBOARD AND MOUSE  (CLICK AN ACTION, THEN PRESS ITS KEY)");
     for (int i = 0; i < game::kActionCount; i++) KeyRow(i);
     if (Row("Reset keys to defaults", "RESET")) {

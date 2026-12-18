@@ -18,6 +18,14 @@ extern bool g_ultrawide;              // full window width past 16:9
 extern bool g_low_latency;            // the swap chain queues one frame; read when the renderer starts
 extern bool g_show_fps;
 extern bool g_weapon_recoil;
+extern bool g_cheat_health;  // cheats (src/game/hooks.cpp): the player can't be hurt
+extern bool g_cheat_ammo;    // the player's clip refills on every shot
+extern bool g_cheat_clock;   // the mission time the results screen scores stands still
+extern bool g_cheat_countdown;  // the objective countdown on the HUD stands still
+extern bool g_cheat_vehicle; // the vehicle the player drives can't be damaged
+extern bool g_cheat_accuracy;  // the results screen scores every shot as a hit
+extern bool g_cheat_style;   // the results screen gives the style stars in full
+extern bool g_cheat_boost;   // the enhancement ring round the minimap stays full
 extern uint32_t g_reflex;
 extern bool g_motion_blur;            // the game's own motion blur and haze while playing
 extern uint32_t g_ssao;               // ambient occlusion: 0 off, 1 on, 2 strong
