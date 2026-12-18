@@ -439,18 +439,33 @@ void CheatMissionClock(X86Context& ctx) {
 // Accuracy (0x00266410) averages hits/shots over the weapon kinds fired, 27 of { shots, hits, ... } 0x14 apart from
 // +0x228; its star needs that x100 at the mission's limit (record +0x178). The accuracy cheat makes every kind's
 // hits its shots (kind 0 one for one if nothing was fired): 100%.
-// The music engine's update (0x0016BA5A, cdecl, on its own thread) walks the channel table at [0x00452570] for each of
-// its four players that is live, with no check that the table is there; at a mission's start the main thread can
-// still be building it, so on a PC's parallel threads it read [0 + 0x44] and crashed. With no table the pass is
-// skipped; the next one runs as before.
-X86_EXTERN_FUNC(__imp__sub_0016BA5A);
+// The music engine's pass over its channels (0x0016BA5A, cdecl, one argument: stop rather than pause) runs on its own
+// thread: for each of its four players that is live ([0x00452560 + 4n], 0x0016CED3) it walks entries +0x40..+0x9C of the
+// channel table at [0x00452570] and calls the stream at +0x12C of each (vtable +8 with the argument set, else +0x14).
+// It reads the table afresh for every entry with no check that it is there, and the table is emptied while it runs
+// (its caller at 0x0016D204 clears it right after; the main thread rebuilds it at a mission's start): on a PC's
+// parallel threads it read [0 + 0x44] and crashed. It is done here the same way, the table checked before each entry.
 X86_FUNC(sub_0016BA5A) {
-    uint32_t table = R32(0x452570);
-    if (!table || !mem::IsCommitted(table) || !mem::IsCommitted(table + 0x9C)) {
-        Return(ctx, 0, 0);
-        return;
+    uint32_t stop = R32(ctx.esp + 4);
+    for (uint32_t n = 0; n < 4; ++n) {
+        if (!R32(0x452560 + 4 * n)) continue;
+        if (!CallGuest(ctx, 0x16CED3, {n, 0xFFFFFFFFu})) continue;
+        for (uint32_t at = 0x40; at < 0xA0; at += 4) {
+            uint32_t table = R32(0x452570);
+            if (!table || !mem::IsCommitted(table) || !mem::IsCommitted(table + 0x9C)) break;
+            uint32_t entry = R32(table + at);
+            if (!entry || !mem::IsCommitted(entry) || !mem::IsCommitted(entry + 0x12C)) continue;
+            uint32_t stream = R32(entry + 0x12C);
+            if (!stream || !mem::IsCommitted(stream)) continue;
+            uint32_t vtable = R32(stream);
+            if (!vtable || !mem::IsCommitted(vtable + 0x14)) continue;
+            uint32_t keep = ctx.ecx;
+            ctx.ecx = stream;
+            CallGuest(ctx, R32(vtable + (stop ? 8 : 0x14)), {});
+            ctx.ecx = keep;
+        }
     }
-    __imp__sub_0016BA5A(ctx, base);
+    Return(ctx, 0, 0);
 }
 
 X86_EXTERN_FUNC(__imp__sub_00267150);
