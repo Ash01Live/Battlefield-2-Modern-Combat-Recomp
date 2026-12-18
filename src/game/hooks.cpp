@@ -370,6 +370,143 @@ namespace game {
 bool MouseLeft();
 bool MouseCaptured();
 extern bool g_weapon_recoil;
+extern bool g_cheat_health, g_cheat_ammo, g_cheat_clock, g_cheat_countdown, g_cheat_vehicle, g_cheat_boost, g_cheat_style, g_cheat_accuracy;
+}
+
+// Infinite health: the game's own invulnerability, which the mission scripts' setinvulnerable turns on. It is a mask
+// of damage kinds at +0x68 of the soldier's controlling entity (setter 0x0002C900, the vtable's +0x30); the scripts
+// set every bit. The player's entity gets every bit while the cheat is on and its own mask back when it goes off.
+namespace {
+struct Invulnerable {
+    const char* what;
+    uint32_t entity = 0, saved = 0;
+    void Apply(bool on, uint32_t e) {
+        if (on) {
+            if (entity != e) {
+                entity = e;
+                saved = R32(e + 0x68);
+            }
+            W32(e + 0x68, 0xFFFFFFFFu);
+        } else if (entity) {
+            if (entity == e) W32(e + 0x68, saved);
+            entity = 0;
+        }
+    }
+};
+Invulnerable g_god{"infinite health"};
+void CheatHealth(uint32_t entity) { g_god.Apply(game::g_cheat_health, entity); }
+}  // namespace
+
+// Freeze mission timer, the score's clock: the results screen's missionTimeScore (0x002662D0) reads the mission's
+// seconds from [0x00495754]->vtable[0]() (thiscall, the game mode), whose +8 is the clock and the clock's +4 the time
+// (0x000BEE80). While the cheat is on, the time is held where it was when it began; a new mission's clock, or a lower
+// time, starts holding afresh.
+namespace {
+uint32_t g_clock = 0;
+float g_clock_held = 0;
+void CheatMissionClock(X86Context& ctx) {
+    uint32_t game = R32(0x495754);
+    if (!game::g_cheat_clock || !Live(game) || !Live(R32(game))) {
+        g_clock = 0;
+        return;
+    }
+    uint32_t keep = ctx.ecx;
+    ctx.ecx = game;
+    uint32_t mode = CallGuest(ctx, R32(R32(game)), {});
+    ctx.ecx = keep;
+    uint32_t clock = mode && Live(mode) ? R32(mode + 8) : 0;
+    if (!clock || !Live(clock)) return;
+    float now = F32(clock + 4);
+    if (clock != g_clock || now < g_clock_held) {
+        g_clock = clock;
+        g_clock_held = now;
+    } else if (now != g_clock_held) {
+        W32(clock + 4, U32(g_clock_held));
+    }
+}
+}  // namespace
+
+// The mission's end: 0x00267150 (cdecl, the mission's score) commits the results. The time the stars score is the
+// ScoringManager's ([0x00438AB4]) +0x590, sampled from the same clock (+0x5C4) in 0x00265410, copied into the player's
+// record ([[0x00438AAC] + 0x10], +0x94) and held there against the mission's thresholds (+0x15E two stars, +0x15C
+// one, 0x00267000). The per-frame hold above only runs while the player looks, so the clock can creep between the
+// last held frame and the results: with the cheat on the held time is put in both places here, before the commit.
+// The star parts are logged: score rating, time, accuracy (0x002664F0), style (0x00265360), casualties.
+// Style is the mission's pace: once a minute of the clock (0x002652F0, up to 60) the ScoringManager rates the minute
+// 0-2 from a counter at +0x498, into a list at +0x4A0 (count +0x49C, -1 before the first). 0x00265360 averages it and
+// scales by 1.5: 2 or more is two stars, 1 one. A frozen clock never reaches a new minute, so the list stays empty
+// and style scores nothing. The full style cheat makes the list one minute rated 2 (3.0, both stars).
+// Accuracy (0x00266410) averages hits/shots over the weapon kinds fired, 27 of { shots, hits, ... } 0x14 apart from
+// +0x228; its star needs that x100 at the mission's limit (record +0x178). The accuracy cheat makes every kind's
+// hits its shots (kind 0 one for one if nothing was fired): 100%.
+// The music engine's update (0x0016BA5A, cdecl, on its own thread) walks the channel table at [0x00452570] for each of
+// its four players that is live, with no check that the table is there; at a mission's start the main thread can
+// still be building it, so on a PC's parallel threads it read [0 + 0x44] and crashed. With no table the pass is
+// skipped; the next one runs as before.
+X86_EXTERN_FUNC(__imp__sub_0016BA5A);
+X86_FUNC(sub_0016BA5A) {
+    uint32_t table = R32(0x452570);
+    if (!table || !mem::IsCommitted(table) || !mem::IsCommitted(table + 0x9C)) {
+        Return(ctx, 0, 0);
+        return;
+    }
+    __imp__sub_0016BA5A(ctx, base);
+}
+
+X86_EXTERN_FUNC(__imp__sub_00267150);
+X86_FUNC(sub_00267150) {
+    uint32_t sm = R32(0x438AB4);
+    bool scoring = sm >= 0x10000 && mem::IsCommitted(sm) && mem::IsCommitted(sm + 0x5C8);
+    uint32_t clock = scoring ? R32(sm + 0x5C4) : 0;
+    if (clock && !Live(clock)) clock = 0;
+    if (scoring) {
+        LOGR("score: mission time %.1f, clock %.1f, cheat %d held %.1f (%s clock)", F32(sm + 0x590),
+             clock ? F32(clock + 4) : -1.0f, int(game::g_cheat_clock), g_clock_held,
+             clock && clock == g_clock ? "same" : "other");
+        if (game::g_cheat_clock) {
+            // the results screen's time bar runs from the time up to the limits; held near nothing it has nowhere to
+            // run and awards no stars, so the time scored is half the mission's two-star limit (60 s without one)
+            uint32_t st = R32(0x438AAC);
+            uint32_t r = st && mem::IsCommitted(st + 0x14) ? R32(st + 0x10) : 0;
+            unsigned limit = r && mem::IsCommitted(r) && mem::IsCommitted(r + 0x180)
+                                 ? unsigned(*static_cast<uint16_t*>(HostPtr(r + 0x15E)))
+                                 : 0;
+            float held = limit ? limit * 0.5f : 60.0f;
+            W32(sm + 0x590, U32(held));
+            if (clock) W32(clock + 4, U32(held));
+        }
+    }
+    if (scoring && game::g_cheat_accuracy) {
+        bool fired = false;
+        for (int i = 0; i < 27; ++i) {
+            uint32_t e = sm + 0x228 + i * 0x14;
+            if (R32(e)) W32(e + 4, R32(e)), fired = true;
+        }
+        if (!fired) W32(sm + 0x228, 1), W32(sm + 0x22C, 1);
+    }
+    if (scoring && game::g_cheat_style) {
+        W32(sm + 0x49C, 1);
+        W32(sm + 0x4A0, 2);
+    }
+    __imp__sub_00267150(ctx, base);
+    uint32_t stats = R32(0x438AAC);
+    uint32_t rec = stats && mem::IsCommitted(stats + 0x14) ? R32(stats + 0x10) : 0;
+    if (scoring && rec && mem::IsCommitted(rec) && mem::IsCommitted(rec + 0x180)) {
+        int minutes = int(R32(sm + 0x49C));
+        LOGR("score: time %.1f s (2 stars at <= %u, 1 at <= %u), style minutes %d, casualties %d (limits %u/%u)",
+             F32(rec + 0x94), unsigned(*static_cast<uint16_t*>(HostPtr(rec + 0x15E))),
+             unsigned(*static_cast<uint16_t*>(HostPtr(rec + 0x15C))), minutes, int(R32(sm)),
+             unsigned(*static_cast<uint16_t*>(HostPtr(rec + 0x160))),
+             unsigned(*static_cast<uint16_t*>(HostPtr(rec + 0x162))));
+        // accuracy (0x00266410): per weapon kind, 27 of { shots, hits, ... } 0x14 apart from +0x228, averaged hits/shots
+        std::string kinds;
+        for (int i = 0; i < 27; ++i) {
+            uint32_t e = sm + 0x228 + i * 0x14;
+            if (R32(e)) kinds += " " + std::to_string(i) + ":" + std::to_string(R32(e + 4)) + "/" + std::to_string(R32(e));
+        }
+        LOGR("score: accuracy limit %u%%, hits/shots by kind:%s", unsigned(*static_cast<uint16_t*>(HostPtr(rec + 0x178))),
+             kinds.c_str());
+    }
 }
 
 X86_EXTERN_FUNC(__imp__sub_0002E4D0);
@@ -411,6 +548,149 @@ X86_FUNC(sub_0002E4D0) {
             held_yaw = F32(state + 0x24), held_pitch = F32(state + 0x28);
         }
         held_state = steady ? state : 0;
+        CheatHealth(entity);
+        CheatMissionClock(ctx);
     }
     __imp__sub_0002E4D0(ctx, base);
+}
+
+// Infinite ammo: a weapon's ammo (vtable 0x003FE78C) fires through 0x00277AF0 (thiscall, the shot), which records the
+// shooter's id at +0x90; the local player's is at 0x00444728. After the player's shot the clip (+0x54) is filled to the
+// magazine's size (+0x9C, -1 for weapons without one) and the game's own infinite-ammo bit (+0x68 & 8, the scripts'
+// activateinfiniteammo) keeps the reserve full on a reload. The weapons that bit was put on by the cheat are kept, and
+// with the cheat off each loses it again at its next shot, so its reserve runs down as before.
+namespace {
+std::vector<uint32_t> g_ammo_marked;
+}  // namespace
+
+X86_EXTERN_FUNC(__imp__sub_00277AF0);
+X86_FUNC(sub_00277AF0) {
+    uint32_t ammo = ctx.ecx;
+    __imp__sub_00277AF0(ctx, base);
+    if (!Live(ammo)) return;
+    auto marked = std::find(g_ammo_marked.begin(), g_ammo_marked.end(), ammo);
+    uint8_t& flags = *static_cast<uint8_t*>(HostPtr(ammo + 0x68));
+    if (!game::g_cheat_ammo || R32(ammo + 0x90) != R32(0x444728)) {
+        if (!game::g_cheat_ammo && marked != g_ammo_marked.end()) {
+            flags &= ~8;
+            g_ammo_marked.erase(marked);
+        }
+        return;
+    }
+    int32_t size = int32_t(R32(ammo + 0x9C));
+    if (size > 0) W32(ammo + 0x54, uint32_t(size));
+    if (!(flags & 8)) {
+        flags |= 8;
+        if (marked == g_ammo_marked.end()) g_ammo_marked.push_back(ammo);
+    }
+}
+
+// Freeze mission timer, the countdown on screen: the scripts' timers (CreateTimer, a list at 0x00445570) count down
+// in 0x0007DB40 (thiscall, the frame's seconds): +8 the time left, +0x14 flags (4 stopped, 8 counting up). The HUD's
+// objective timer widget, [[[0x00438AA4] + 0x5C0] + 0x30], holds the timer it shows: the objective's at +0x78
+// (ObjectiveTimer, 0x001E86D0) and the secondary objective's at +0xB4, shown while +0xAD is set
+// (SecondaryObjectiveTimer, 0x001E87A0). Those two are left where they are; the timers the scripts only wait on keep
+// running, so the mission's events still come.
+namespace {
+bool TimerOnScreen(uint32_t timer) {
+    uint32_t hud = R32(0x438AA4);
+    if (!hud || !mem::IsCommitted(hud + 0x5C0)) return false;
+    uint32_t layer = R32(hud + 0x5C0);
+    if (!layer || !mem::IsCommitted(layer + 0x30)) return false;
+    uint32_t widget = R32(layer + 0x30);
+    if (!widget || !mem::IsCommitted(widget + 0xB4)) return false;
+    if (R32(widget + 0x78) == timer) return true;
+    return *static_cast<uint8_t*>(HostPtr(widget + 0xAD)) && R32(widget + 0xB4) == timer;
+}
+}  // namespace
+
+X86_EXTERN_FUNC(__imp__sub_0007DB40);
+X86_FUNC(sub_0007DB40) {
+    uint32_t timer = ctx.ecx;
+    if (game::g_cheat_countdown && mem::IsCommitted(timer) && mem::IsCommitted(timer + 0x24)) {
+        uint8_t flags = *static_cast<uint8_t*>(HostPtr(timer + 0x14));
+        if (!(flags & (4 | 8)) && TimerOnScreen(timer)) {
+            Return(ctx, 0, 1);
+            return;
+        }
+    }
+    __imp__sub_0007DB40(ctx, base);
+}
+
+// Infinite vehicle health: the vehicle the player is in is [[0x00444728] + 0x40] (the soldier's controller, its
+// vehicle; 0 on foot), a vehicle of vtable 0x003CC8D0. Its health is the float at +0x94, its most the template's
+// +0x60 (an unsigned whole number; the template is [vehicle + 0xFC]->vtable[0x1C]()), and it has an invulnerability
+// mask of its own at +0x1B4 (-1 refuses all damage: 0x000634D0 bullets and blasts, 0x00063740 collisions). Health
+// changes in 0x00062F90 (thiscall on vehicle + 0xC, one argument), each frame. There the player's vehicle gets the mask
+// and its health put back to the most; the mask is given back once that vehicle updates with the player out of it, or
+// with the cheat off, so no vehicle already gone is ever written to.
+namespace {
+uint32_t PlayerVehicle() {
+    uint32_t ctrl = R32(0x444728);
+    if (!ctrl || !Live(ctrl)) return 0;
+    uint32_t v = R32(ctrl + 0x40);
+    return v && Live(v) && R32(v) == 0x3CC8D0 ? v : 0;
+}
+uint32_t g_veh = 0, g_veh_mask = 0;
+float g_veh_max = 0;
+}  // namespace
+
+X86_EXTERN_FUNC(__imp__sub_00062F90);
+X86_FUNC(sub_00062F90) {
+    uint32_t veh = ctx.ecx - 0xC;
+    bool mine = game::g_cheat_vehicle && veh == PlayerVehicle();
+    if (g_veh && veh == g_veh && !mine) {
+        W32(veh + 0x1B4, g_veh_mask);
+        g_veh = 0;
+    }
+    if (mine) {
+        if (veh != g_veh) {
+            g_veh = veh;
+            g_veh_mask = R32(veh + 0x1B4);
+            g_veh_max = 0;
+            uint32_t def_holder = R32(veh + 0xFC);
+            if (def_holder && Live(def_holder) && Live(R32(def_holder))) {
+                uint32_t keep = ctx.ecx;
+                ctx.ecx = def_holder;
+                uint32_t def = CallGuest(ctx, R32(R32(def_holder) + 0x1C), {});
+                ctx.ecx = keep;
+                if (def && Live(def)) g_veh_max = float(R32(def + 0x60));
+            }
+        }
+        W32(veh + 0x1B4, 0xFFFFFFFFu);
+        if (g_veh_max > 0) W32(veh + 0x94, U32(g_veh_max));
+    }
+    __imp__sub_00062F90(ctx, base);
+    if (mine && g_veh_max > 0) W32(veh + 0x94, U32(g_veh_max));
+}
+
+// Enhancement ring always full: the ring round the minimap is [0x00438D0C]'s points (+0, up to the cap at +4, a level
+// every 25), which 0x00269C70 (thiscall, the frame's seconds) adds to and lets drain, the drain growing with the timer
+// at +0xC. Before each update the points are put at the cap and the timer at minus the frame's time, so nothing drains
+// and the game's own level count (+0x14) climbs to the top as it would. The points the ring had when the cheat began
+// are kept, and turning it off puts them back (the update sets the level from the points again).
+namespace {
+uint32_t g_ring = 0;
+float g_ring_points = 0;
+}  // namespace
+
+X86_EXTERN_FUNC(__imp__sub_00269C70);
+X86_FUNC(sub_00269C70) {
+    uint32_t ring = ctx.ecx;
+    if (!game::g_cheat_boost && g_ring) {
+        if (ring == g_ring && Live(ring)) {
+            W32(ring, U32(g_ring_points));
+            W32(ring + 0xC, 0);
+        }
+        g_ring = 0;
+    }
+    if (game::g_cheat_boost && Live(ring) && !*static_cast<uint8_t*>(HostPtr(ring + 0x18))) {
+        float cap = F32(ring + 4), dt = F32(ctx.esp + 4);
+        if (cap > 0) {
+            if (ring != g_ring) g_ring = ring, g_ring_points = F32(ring);
+            W32(ring, U32(cap));
+            W32(ring + 0xC, U32(-dt));
+        }
+    }
+    __imp__sub_00269C70(ctx, base);
 }

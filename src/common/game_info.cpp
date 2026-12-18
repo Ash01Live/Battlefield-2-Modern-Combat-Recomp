@@ -20,6 +20,14 @@ uint32_t g_hud_edge_percent = 100;   // of the way out to the window's edges
 bool g_ultrawide = true;
 bool g_low_latency = true;  // patches/sdk-z-frame-latency.patch
 bool g_show_fps = false;
+bool g_cheat_health = false;  // cheats (src/game/hooks.cpp)
+bool g_cheat_ammo = false;
+bool g_cheat_clock = false;
+bool g_cheat_countdown = false;
+bool g_cheat_vehicle = false;
+bool g_cheat_boost = false;
+bool g_cheat_style = false;
+bool g_cheat_accuracy = false;
 bool g_weapon_recoil = true;       // the game's kick up while firing the mouse (src/game/hooks.cpp)
 uint32_t g_reflex = 1;             // NVIDIA Reflex: 0 off, 1 on, 2 on + boost (patches/sdk-zzz-reflex.patch)
 bool g_motion_blur = true;         // the game's own blur and haze (patches/sdk-zzzz-ssao.patch)
@@ -179,7 +187,15 @@ const app::GameInfo app::kGame = {
                 {"mouse_speed", nullptr, &game::g_mouse_speed},                // tenths of a percent
                 {"mouse_aim_speed", nullptr, &game::g_mouse_aim_speed},        // tenths, aiming
                 {"mouse_invert", &game::g_mouse_invert, nullptr},
-                {"weapon_recoil", &game::g_weapon_recoil, nullptr},          // the kick up while firing             // mouse pitch the other way
+                {"weapon_recoil", &game::g_weapon_recoil, nullptr},
+                {"cheat_infinite_health", &game::g_cheat_health, nullptr},
+                {"cheat_infinite_ammo", &game::g_cheat_ammo, nullptr},
+                {"cheat_freeze_mission_clock", &game::g_cheat_clock, nullptr},
+                {"cheat_freeze_countdown", &game::g_cheat_countdown, nullptr},
+                {"cheat_infinite_vehicle_health", &game::g_cheat_vehicle, nullptr},
+                {"cheat_full_enhancement_ring", &game::g_cheat_boost, nullptr},
+                {"cheat_max_style", &game::g_cheat_style, nullptr},
+                {"cheat_perfect_accuracy", &game::g_cheat_accuracy, nullptr},
                 {"key_forward", nullptr, &game::g_keys[game::kMoveForward]},  // keyboard and mouse bindings
                 {"key_back", nullptr, &game::g_keys[game::kMoveBack]},
                 {"key_left", nullptr, &game::g_keys[game::kMoveLeft]},
