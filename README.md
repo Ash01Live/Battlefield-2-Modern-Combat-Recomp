@@ -128,7 +128,7 @@ button or the wheel.
 | D-pad up / right / down / left | 1 / 2 / 3 / 4 |
 | Pause | Esc |
 | Map / scores | Tab |
-| Menus | Arrow keys to move, Enter to select, Esc or Backspace to go back |
+| Menus | Arrow keys to move, Enter to select, Esc or Backspace to go back, X or Y to pick a side when the game asks (NATO or China) |
 
 There's no mouse pointer in the menus. Use the keyboard or a controller there.
 

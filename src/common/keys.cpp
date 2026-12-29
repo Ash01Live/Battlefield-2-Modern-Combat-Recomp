@@ -2,7 +2,8 @@
 // (CONTROLS) and kept in settings.toml as key_<action> (a Windows virtual key code; 1 2 4 5 6 the mouse buttons,
 // 0x100 and 0x101 the wheel up and down, 0 unbound). While playing, a held binding presses the game's own button for
 // that action, whatever the controller layout (game_info.cpp's PadRemap applies them after its remap); movement keys
-// push the left stick fully. In the menus the arrows, Enter and Escape move, choose and go back.
+// push the left stick fully. In the menus the arrows, Enter and Escape move, choose and go back; X and Y press
+// the controller's X and Y where the game asks for a side.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -224,6 +225,10 @@ void ApplyKeys(input::Pad& p, bool playing) {
     if (Down(VK_RETURN)) p.analog[kA] = 0xFF;
     if (!playing) {
         if (Down(VK_ESCAPE) || Down(VK_BACK)) p.analog[kB] = 0xFF;
+        // for the choice before the last missions: the "Press X for NATO, press Y for China" movie
+        // (0x0001DFBE) plays again until one of them is pressed
+        if (Down('X')) p.analog[kX] = 0xFF;
+        if (Down('Y')) p.analog[kY] = 0xFF;
         return;
     }
     int x = int(KeyHeld(kMoveRight)) - int(KeyHeld(kMoveLeft));
