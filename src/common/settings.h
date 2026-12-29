@@ -19,6 +19,7 @@ extern bool g_low_latency;            // the swap chain queues one frame; read w
 extern bool g_show_fps;
 extern bool g_weapon_recoil;
 extern uint32_t g_bots_map;  // multiplayer: 0 every map in turn, else the game's level index + 1
+extern uint32_t g_bots_mode;  // multiplayer: 0 Conquest, 1 Capture the Flag
 extern uint32_t g_bots;      // multiplayer: how many bots play the local match, 0 none, the game's sign-in screen
 extern uint32_t g_reflex;
 extern bool g_motion_blur;            // the game's own motion blur and haze while playing
