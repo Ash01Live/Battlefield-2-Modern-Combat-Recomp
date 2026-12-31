@@ -262,6 +262,19 @@ void DrawRows() {
     changed |= Flag("Invert mouse Y", game::g_mouse_invert);
     changed |= Flag("Weapon recoil", game::g_weapon_recoil);
 
+    Heading("MULTIPLAYER");
+    changed |= StepNumber("Bots, from the next match", game::g_bots, 0, 15, 1,
+                          game::g_bots ? std::to_string(game::g_bots) : std::string("NONE"));
+    {
+        static const uint32_t modes[] = {0, 1};
+        static const char* const names[] = {"CONQUEST", "CAPTURE THE FLAG"};
+        changed |= StepList("Game mode, from the next match", game::g_bots_mode, modes, names);
+    }
+    static const char* const kMaps[] = {"EVERY MAP IN TURN", "BACKSTAB", "DEADLY PASS", "BRIDGE TOO FAR", "DAMMAGE",
+                                        "HARBOR EDGE", "HONOR", "LITTLE BIG EYE", "MISSILE CRISIS", "COLD FRONT",
+                                        "RUSSIAN BORDER", "SPECIAL OP", "THE BLACK GOLD", "THE NEST"};
+    changed |= StepNumber("Map, from the next match", game::g_bots_map, 0, 13, 1, kMaps[std::min(game::g_bots_map, 13u)]);
+
     Heading("KEYBOARD AND MOUSE  (CLICK AN ACTION, THEN PRESS ITS KEY)");
     for (int i = 0; i < game::kActionCount; i++) KeyRow(i);
     if (Row("Reset keys to defaults", "RESET")) {

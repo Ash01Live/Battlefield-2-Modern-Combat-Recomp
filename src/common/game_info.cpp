@@ -22,6 +22,9 @@ bool g_low_latency = true;  // patches/sdk-z-frame-latency.patch
 bool g_show_fps = false;
 bool g_weapon_recoil = true;       // the game's kick up while firing the mouse (src/game/hooks.cpp)
 uint32_t g_reflex = 1;             // NVIDIA Reflex: 0 off, 1 on, 2 on + boost (patches/sdk-zzz-reflex.patch)
+uint32_t g_bots = 15;              // src/mp/bots.cpp
+uint32_t g_bots_map = 0;           // 0 every map in turn, else one map: its level index + 1
+uint32_t g_bots_mode = 0;          // 0 Conquest, 1 Capture the Flag
 bool g_motion_blur = true;         // the game's own blur and haze (patches/sdk-zzzz-ssao.patch)
 uint32_t g_ssao = 1;               // 0 off, 1 on, 2 strong (patches/sdk-zzzz-ssao.patch)
 uint32_t g_ssao_radius = 100;      // the occlusion's reach, hundredths of a world unit
@@ -159,7 +162,8 @@ const app::GameInfo app::kGame = {
     .splash = L"splash",                       // optional splash.png or splash.bmp beside the exe
     .missing = L"Put Battlefield 2: Modern Combat (USA) in the assets folder: its disc image (.iso), or default.xbe "
                L"with the .viv files and folders beside it.",
-    .images = {{"default.xbe", "BF2MC"}},      // each recompiled xbe and its exe, for title launches
+    // each recompiled xbe and its exe, for title launches; multiplayer first, the plain name matches it too
+    .images = {{"bf2mc_mp\\default.xbe", "BF2MC_MP"}, {"default.xbe", "BF2MC"}},
     .options = {{"ultrawide", &game::g_ultrawide, nullptr},           // full window width past 16:9
                 {"fov_percent", nullptr, &game::g_fov_percent},           // view width, 100 the game's
                 {"gun_fov_percent", nullptr, &game::g_gun_fov_percent},   // gun width, 100 the game's
@@ -180,6 +184,9 @@ const app::GameInfo app::kGame = {
                 {"mouse_aim_speed", nullptr, &game::g_mouse_aim_speed},        // tenths, aiming
                 {"mouse_invert", &game::g_mouse_invert, nullptr},
                 {"weapon_recoil", &game::g_weapon_recoil, nullptr},          // the kick up while firing             // mouse pitch the other way
+                {"bots", nullptr, &game::g_bots},                              // multiplayer: bots in the local match, 0 none
+                {"bots_map", nullptr, &game::g_bots_map},                      // 0 every map in turn, else level index + 1
+                {"bots_mode", nullptr, &game::g_bots_mode},                    // 0 Conquest, 1 Capture the Flag
                 {"key_forward", nullptr, &game::g_keys[game::kMoveForward]},  // keyboard and mouse bindings
                 {"key_back", nullptr, &game::g_keys[game::kMoveBack]},
                 {"key_left", nullptr, &game::g_keys[game::kMoveLeft]},

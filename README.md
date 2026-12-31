@@ -7,7 +7,7 @@ The game's original Xbox code is statically recompiled into a native Windows pro
 recompiling the code, running the Xbox kernel, Direct3D, audio and input on a PC. Everything here is a game-specific
 layer on top of it. See [CREDITS.md](CREDITS.md).
 
-> **This is a rough beta and an offline-only, single-player port.** Expect bugs. Read
+> **This is a rough beta and an offline-only port.** Expect bugs. Read
 > [Known issues](#known-issues) before playing.
 
 ## A note from the author
@@ -36,8 +36,9 @@ my part of it. If you make something better, I'd genuinely love to see it.
 - **No game files are included, and none will ever be provided.** You need your own copy of *Battlefield 2: Modern
   Combat* for the original Xbox (USA version), dumped from a disc you own. Please don't ask for game files, and
   don't share them in issues or discussions.
-- **Offline only.** Online play, multiplayer and any connection to EA's or anyone else's servers are not supported
-  and not planned. The campaign and challenge modes are what this port is for.
+- **Offline only.** The campaign and challenge modes are what this port is for, with the multiplayer maps to play
+  against bots (see [Multiplayer](#multiplayer)). Online play and any connection to EA's or
+  anyone else's servers are not supported and not planned.
 - **Unofficial.** This project is not affiliated with, endorsed by or connected to Electronic Arts, DICE, Microsoft
   or NVIDIA. *Battlefield* and *Battlefield 2: Modern Combat* are trademarks of Electronic Arts Inc. All other
   trademarks belong to their owners.
@@ -71,7 +72,8 @@ laptops, 16:9, 16:10 and 4K screens, Steam Deck and Linux. Reports from other se
 1. Download the latest zip from **[Releases](../../releases)** and unzip it into a new, empty folder.
 2. Put your game in the `assets` folder, either as:
    - the disc image (`.iso`), **or**
-   - `default.xbe` together with all the `.viv` files and folders that sit beside it on the disc.
+   - `default.xbe` together with all the `.viv` files and folders that sit beside it on the disc, including the
+     `bf2mc_mp` folder, which holds the multiplayer image.
 3. Run `BF2MC.exe`.
 
 **The first launch takes a while (roughly 20–60 seconds).** The exe builds the game code from *your* copy of the
@@ -180,6 +182,9 @@ buttons.
 | **ADS sensitivity** | Mouse sensitivity while aiming down sights, separate from hipfire |
 | **Invert mouse Y** | |
 | **Weapon recoil** | On: the game's camera kick while firing comes through. Off: dead-steady aim |
+| **Bots, from the next match** | How many bots play in multiplayer, 0–15 |
+| **Game mode, from the next match** | Which multiplayer mode: Conquest or Capture the Flag |
+| **Map, from the next match** | Which multiplayer map: every map in turn, or one of the 13 |
 | **Keyboard and mouse** | Rebind every action. *Reset keys to defaults* restores them |
 | **Skip intros** | Straight to the menu, with no logo screens or intro movie |
 | **Texture replacement / dumping** | For texture packs and texture modding |
@@ -201,12 +206,65 @@ Only 3440×1440 (21:9) has been tested properly. This is what to expect elsewher
 
 ---
 
+## Multiplayer
+
+Online play is gone: the Xbox version only ever ran over Xbox Live, which shut down for original Xbox games in 2010.
+Instead, this port lets you play **Conquest or Capture the Flag against bots**, offline, on your own PC.
+
+1. Start `BF2MC.exe` as usual.
+2. Choose **Xbox Live** in the main menu. The game switches over to its multiplayer program (`BF2MC_MP.exe`, which you
+   don't start yourself) and goes straight into a match.
+3. Pick a team, a kit and a spawn point.
+
+All 13 of the game's multiplayer maps are there. By default they come **in turn**: each round is on the next map.
+In **F10 → Multiplayer** you can choose the game mode, pick one map to stay on, and set the number of bots (0 to 15,
+15 by default). All three count from the next match. With 0 bots there is no match, and you get the game's own sign-in screen.
+
+- **Conquest:** hold the flags. Each side starts with 100 tickets and loses one for every death, and more while the
+  other side holds more flags. The side that runs out loses, and the next round starts by itself, on the next map.
+- **Capture the Flag:** each side has one flag, on a stand at its base. Walk up to the enemy's to pick it up and carry
+  it back to your own stand. It only counts while your own flag is there. If you die, the flag drops where you fell:
+  your side can pick it up and go on, and the enemy sends it home by touching it, or it goes back by itself after 30
+  seconds. The first side to 5 captures wins, or the one ahead after 15 minutes. Each side also has 200 tickets and
+  loses one for every death; a side that runs out loses. The captures are shown beside the clock, the tickets by the
+  flags under the map. The map and the HUD show where the flags are.
+- **The bots** take and defend flags, or steal, carry, escort and recover them in Capture the Flag. They fight each other and you, reload, throw grenades and come back after they die.
+- **Vehicles** (fewer in Capture the Flag, and no helicopters)**:** each side has its own at its base: tanks, APCs, jeeps and cars, and on some maps helicopters and
+  boats. Walk up to one and press E (LB) to get in, and again to get out. Bots drive the land vehicles to far-off
+  flags, and tanks and APCs fire their main gun. Other bots ride along: they man the machine gun on a jeep or tank,
+  and shoot their own guns from open seats like the back of a Humvee. Bots also fly their side's
+  helicopters: they take off, fly over the flags and make rocket runs on the enemy. Other bots climb in as gunners
+  and passengers before take-off: gunners turn the door guns and chin guns on the enemy as it flies, and passengers
+  shoot their rifles out of the open doors. Bots take boats too, with a gunner when one is near: on Dammage and Honor
+  they cross the river to land by a flag, and on Special Op and The Black Gold, where every flag is far inland, they
+  patrol the coast. You can fly a helicopter yourself, rockets
+  included. You can't take the gun of a vehicle a bot is driving, but you can ride in its open seats. Vehicles take damage from bullets and blasts, burn out, and come back at their base a little later. One
+  left empty far from its base goes back there too, and a helicopter with no pilot comes down.
+- **Fixed guns** (in Capture the Flag, only on Deadly Pass)**:** most flags have one or two machine guns on tripods nearby, and so do most bases. Some maps also have
+  grenade launchers, Stinger launchers that follow helicopters, and anti-tank missiles. Either side can use any of them:
+  walk up to one and press E (LB). Bots man them to guard a flag or shoot at an enemy they've seen, then move on when
+  nobody comes.
+- **Leaving:** press Start (Esc), choose **Exit game** and then **Yes**. You're back at the game's main menu.
+
+**What's missing:** there's no playing with other people, and your score isn't kept. The game was only ever
+the player's half of multiplayer, so the server and the bots are new, written for this port. The level files don't say
+where the flags were, so each map's flags, in both modes, were placed by hand at its landmarks, using the game's own
+names for them where there is one. The port also picks where each vehicle parks. How hard weapons hit, how much a vehicle takes
+and how fast flags fall are guesses too, not the original's values.
+
+In the multiplayer menus, use the arrow keys, Enter (A) and Escape (B), or a controller. The controls in a match are the
+same as in single player.
+
+---
+
 ## Known issues
 
 This is a beta. These are known, and most of them are rough edges rather than bugs that stop you playing:
 
 **General**
-- Offline single player only (campaign and challenges). Online and multiplayer don't work and aren't planned.
+- Offline only. Multiplayer is against bots; online play isn't planned. See [Multiplayer](#multiplayer).
+- In multiplayer, a bot's vehicle can get stuck on rough ground or buildings. After a few tries the bot gets out and
+  goes on foot.
 - The first launch of each release takes 20–60 seconds while it builds the game code.
 - The pause before the HQ mission briefing can't be skipped.
 - Only the USA version of the game is supported.
